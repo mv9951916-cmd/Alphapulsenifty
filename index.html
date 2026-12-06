@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="hi" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AlphaCode NSE + BSE | Nifty Indices, Custom Scanner & Settings</title>
+  <style>
+    :root {
+      --bg: #0b0e17;
+      --panel: #131826;
+      --panel-2: #192033;
+      --border: #28334a;
+      --text: #eef2f9;
+      --muted: #8e9bb3;
+      --accent: #3b82f6;
+      --gold: #f59e0b;
+      --green-bg: rgba(22, 163, 74, 0.22);
+      --green-text: #4ade80;
+      --orange-bg: rgba(217, 119, 6, 0.25);
+      --orange-text: #fbbf24;
+      --red-bg: rgba(220, 38, 38, 0.25);
+      --red-text: #f87171;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    .top-disclaimer {
+      background: #422006; color: #fde68a; font-size: 12px; text-align: center;
+      padding: 5px 12px; border-bottom: 1px solid #78350f;
+    }
+    .navbar {
+      background: var(--panel); border-bottom: 1px solid var(--border);
+      padding: 12px 22px; display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 12px; position: sticky; top: 0; z-index: 60;
+    }
+    .brand { display: flex; flex-direction: column; }
+    .brand-title { font-size: 20px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+    .brand-title .logo-icon { color: var(--gold); }
+    .brand-title .nse { color: #60a5fa; }
+    .brand-sub { display: flex; gap: 6px; margin-top: 4px; }
+    .pill-tag { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px; text-transform: uppercase; }
+    .pill-gold { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); }
+    .pill-blue { background: rgba(59, 130, 246, 0.2); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.4); }
+
+    .dropdown { position: relative; display: inline-block; }
+    .dropdown-btn {
+      background: var(--panel-2); color: #fff; border: 1px solid var(--accent);
+      padding: 8px 14px; border-radius: 9px; font-size: 13px; font-weight: 700;
+      cursor: pointer; display: flex; align-items: center; gap: 8px;
+    }
+    .arrow-icon { font-size: 11px; color: #60a5fa; transition: transform 0.2s; }
+    .dropdown.open .arrow-icon { transform: rotate(180deg); }
+    .dropdown-menu {
+      display: none; position: absolute; top: 110%; left: 0; min-width: 240px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55); padding: 6px; z-index: 100;
+    }
+    .dropdown.open .dropdown-menu { display: block; }
+    .dropdown-item {
+      width: 100%; text-align: left; background: transparent; border: none;
+      color: var(--text); padding: 9px 12px; border-radius: 7px; font-size: 13px;
+      font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+    }
+    .dropdown-item:hover { background: var(--panel-2); color: #60a5fa; }
+    .dropdown-item.active { background: rgba(59, 130, 246, 0.2); color: #93c5fd; }
+
+    .nav-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab-btn {
+      background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 18px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .tab-btn.active { background: var(--text); color: #0b0e17; border-color: var(--text); }
+    .nav-actions { display: flex; gap: 8px; align-items: center; }
+    .search-box {
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+      padding: 7px 12px; border-radius: 8px; font-size: 13px; width: 170px;
+    }
+    .icon-btn {
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+      padding: 7px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+
+    .workspace {
+      display: grid; grid-template-columns: 295px 1fr; gap: 18px;
+      padding: 18px 22px; max-width: 1480px; margin: auto;
+    }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+
+    .scanner-sidebar {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px; height: fit-content; position: sticky; top: 76px;
+    }
+    .sidebar-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 10px; margin-bottom: 14px; border-bottom: 1px solid var(--border);
+    }
+    .sidebar-header h3 { margin: 0; font-size: 15px; color: #fff; }
+    .live-dot {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 11px;
+      color: var(--green-text); background: var(--green-bg); padding: 3px 8px; border-radius: 12px;
+    }
+    .control-block { margin-bottom: 14px; }
+    .control-label {
+      display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 6px;
+    }
+    .control-label span.val { color: #60a5fa; font-weight: 700; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    input[type="number"], input[type="email"] {
+      width: 100%; background: var(--panel-2); border: 1px solid var(--border);
+      color: var(--text); padding: 7px 9px; border-radius: 7px; font-size: 13px;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .btn-primary {
+      width: 100%; background: var(--accent); color: #fff; border: none; padding: 9px;
+      border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer; margin-top: 4px;
+    }
+    .btn-secondary {
+      width: 100%; background: var(--panel-2); color: var(--muted); border: 1px solid var(--border);
+      padding: 8px; border-radius: 8px; font-weight: 600; font-size: 12px; cursor: pointer; margin-top: 8px;
+    }
+    .btn-save {
+      width: 100%; background: #16a34a; color: #fff; border: none; padding: 8px;
+      border-radius: 8px; font-weight: 700; font-size: 12px; cursor: pointer; margin-top: 6px;
+    }
+    .settings-panel {
+      margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);
+    }
+    .settings-panel h4 { margin: 0 0 10px 0; font-size: 13px; color: #fff; }
+    .checkbox-row {
+      display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-bottom: 8px;
+    }
+    .auto-sync-box {
+      margin-top: 14px; padding: 10px; background: var(--panel-2); border-radius: 8px;
+      border: 1px solid var(--border); font-size: 11px; color: var(--muted); line-height: 1.5;
+    }
+
+    .main-board {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+    }
+    .board-header {
+      padding: 14px 18px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    }
+    .board-header h2 { margin: 0; font-size: 17px; }
+    .sync-meta { font-size: 12px; color: var(--muted); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 820px; }
+    th, td { padding: 12px 14px; border-bottom: 1px solid var(--border); text-align: left; font-size: 13px; }
+    th { background: var(--panel-2); color: var(--muted); font-size: 11px; text-transform: uppercase; }
+    .stock-name { font-weight: 700; font-size: 14px; color: #fff; }
+    .stock-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .pos { color: var(--green-text); font-weight: 700; }
+    .neg { color: var(--red-text); font-weight: 700; }
+    .metric-pill {
+      display: inline-block; padding: 5px 10px; border-radius: 7px; font-weight: 700;
+      font-size: 12px; text-align: center; min-width: 68px;
+    }
+    .pill-good { background: var(--green-bg); color: var(--green-text); border: 1px solid rgba(74, 222, 128, 0.3); }
+    .pill-mid { background: var(--orange-bg); color: var(--orange-text); border: 1px solid rgba(251, 191, 36, 0.3); }
+    .pill-bad { background: var(--red-bg); color: var(--red-text); border: 1px solid rgba(248, 113, 113, 0.3); }
+    .score-circle { font-weight: 800; font-size: 15px; color: #fff; }
+  </style>
+</head>
+<body>
+  <div class="top-disclaimer">
+    DISCLAIMER: Live NSE/BSE market data & quarterly/annual metrics auto-sync for research purposes only.
+  </div>
+
+  <header class="navbar">
+    <div class="brand">
+      <div class="brand-title">
+        <span class="logo-icon">▲</span> AlphaCode.<span class="nse">NSE + BSE</span>
+      </div>
+      <div class="brand-sub">
+        <span class="pill-tag pill-gold">PRO SCANNER</span>
+        <span class="pill-tag pill-blue">INDICES DROPDOWN</span>
+      </div>
+    </div>
+
+    <div class="dropdown" id="indexDropdown">
+      <button class="dropdown-btn" onclick="toggleDropdown(event)">
+        <span id="selectedIndexLabel">Nifty 50</span>
+        <span class="arrow-icon">▼</span>
+      </button>
+      <div class="dropdown-menu" id="indexMenu">
+        <button class="dropdown-item active" onclick="selectIndex('Nifty 50', this)">Nifty 50</button>
+        <button class="dropdown-item" onclick="selectIndex('Nifty 100', this)">Nifty 100</button>
+        <button class="dropdown-item" onclick="selectIndex('Nifty 200', this)">Nifty 200</button>
+        <button class="dropdown-item" onclick="selectIndex('Nifty 500', this)">Nifty 500</button>
+        <button class="dropdown-item" onclick="selectIndex('Nifty Smallcap 50', this)">Nifty Smallcap 50</button>
+        <button class="dropdown-item" onclick="selectIndex('Nifty Smallcap 100', this)">Nifty Smallcap 100</button>
+        <button class="dropdown-item" onclick="selectIndex('Nifty Smallcap 250', this)">Nifty Smallcap 250</button>
+        <button class="dropdown-item" onclick="selectIndex('Nifty MidSmallcap 400', this)">Nifty MidSmallcap 400</button>
+      </div>
+    </div>
+
+    <div class="nav-tabs" id="capTabs">
+      <button class="tab-btn active" data-cap="All" onclick="setCapTab(this)">All Caps</button>
+      <button class="tab-btn" data-cap="Large Cap" onclick="setCapTab(this)">Large Cap</button>
+      <button class="tab-btn" data-cap="Mid Cap" onclick="setCapTab(this)">Mid Cap</button>
+      <button class="tab-btn" data-cap="Small Cap" onclick="setCapTab(this)">Small Cap</button>
+    </div>
+
+    <div class="nav-actions">
+      <input type="text" id="searchInput" class="search-box" placeholder="Search stock..." oninput="applyFilters()" />
+      <button class="icon-btn" onclick="forceRefresh()">⟳ Sync</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="scanner-sidebar">
+      <div class="sidebar-header">
+        <h3>⚙ Custom Scanner</h3>
+        <span class="live-dot">● Live Feed</span>
+      </div>
+
+      <div class="control-block">
+        <div class="control-label">
+          <span>P/E Ratio Range</span>
+          <span class="val" id="peLabel">0 - 50</span>
+        </div>
+        <div class="row-2">
+          <input type="number" id="minPe" placeholder="Min P/E" step="0.5" oninput="syncPeLabel()" />
+          <input type="number" id="maxPe" placeholder="Max P/E" step="0.5" oninput="syncPeLabel()" />
+        </div>
+        <input type="range" id="peSlider" min="5" max="100" value="50" style="margin-top:8px;" oninput="onPeSlider(this.value)" />
+      </div>
+
+      <div class="control-block">
+        <div class="control-label">
+          <span>ROE (%) Range</span>
+          <span class="val" id="roeLabel">Min 0%</span>
+        </div>
+        <div class="row-2">
+          <input type="number" id="minRoe" placeholder="Min ROE" step="0.5" oninput="syncRoeLabel()" />
+          <input type="number" id="maxRoe" placeholder="Max ROE" step="0.5" oninput="syncRoeLabel()" />
+        </div>
+        <input type="range" id="roeSlider" min="0" max="60" value="0" style="margin-top:8px;" oninput="onRoeSlider(this.value)" />
+      </div>
+
+      <div class="control-block">
+        <div class="control-label">
+          <span>Max Debt / Equity</span>
+          <span class="val" id="deLabel">Any</span>
+        </div>
+        <input type="number" id="maxDe" placeholder="Max D/E (e.g. 0.5)" step="0.05" oninput="document.getElementById('deLabel').innerText = this.value || 'Any'" />
+      </div>
+
+      <div class="control-block">
+        <div class="control-label">
+          <span>Min Overall Score (/100)</span>
+          <span class="val" id="scoreLabel">0</span>
+        </div>
+        <input type="range" id="minScore" min="0" max="90" value="0" oninput="document.getElementById('scoreLabel').innerText = this.value" />
+      </div>
+
+      <button class="btn-primary" onclick="applyFilters()">Apply Scanner Filters</button>
+      <button class="btn-secondary" onclick="resetFilters()">Reset All Filters</button>
+
+      <div class="settings-panel">
+        <h4>⚙ Account & Settings</h4>
+        <div class="control-block">
+          <label style="display:block; font-size:12px; color:var(--muted); margin-bottom:5px;">Gmail / Email</label>
+          <input type="email" id="userEmail" placeholder="your@email.com" />
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="alertToggle" checked />
+          <span>Enable Scanner Alerts</span>
+        </label>
+        <button class="btn-save" onclick="saveSettings()">Save Settings</button>
+      </div>
+
+      <div class="auto-sync-box">
+        <strong>Auto-Update Status:</strong><br />
+        • Live NSE/BSE Price & 7D Trend<br />
+        • Quarterly & Annual Ratios auto-refresh every 5 min.<br />
+        • Last Sync: <span id="lastUpdated">Loading...</span>
+      </div>
+    </aside>
+
+    <main class="main-board">
+      <div class="board-header">
+        <h2 id="boardTitle">Nifty 50 • All Caps (<span id="stockCount">0</span>)</h2>
+        <div class="sync-meta" id="statusText">Fetching live market data...</div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Stock (NSE/BSE & Cap)</th>
+              <th>Live Price (₹)</th>
+              <th>Change (%)</th>
+              <th>Trend (7D)</th>
+              <th>Overall (/100)</th>
+              <th>P/E</th>
+              <th>D/E</th>
+              <th>ROE</th>
+            </tr>
+          </thead>
+          <tbody id="stocksBody"></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    let currentIndex = "Nifty 50";
+    let currentCap = "All";
+
+    function toggleDropdown(e) {
+      e.stopPropagation();
+      document.getElementById("indexDropdown").classList.toggle("open");
+    }
+
+    document.addEventListener("click", () => {
+      document.getElementById("indexDropdown").classList.remove("open");
+    });
+
+    function selectIndex(idxName, btn) {
+      currentIndex = idxName;
+      document.getElementById("selectedIndexLabel").innerText = idxName;
+      document.querySelectorAll(".dropdown-item").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("indexDropdown").classList.remove("open");
+      updateBoardTitle();
+      applyFilters();
+    }
+
+    function setCapTab(btn) {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      currentCap = btn.getAttribute("data-cap");
+      updateBoardTitle();
+      applyFilters();
+    }
+
+    function updateBoardTitle() {
+      const countEl = document.getElementById("stockCount");
+      const currentCount = countEl ? countEl.innerText : "0";
+      document.getElementById("boardTitle").innerHTML = `${currentIndex} • ${currentCap} (<span id="stockCount">${currentCount}</span>)`;
+    }
+
+    function onPeSlider(val) {
+      document.getElementById("maxPe").value = val;
+      syncPeLabel();
+    }
+
+    function syncPeLabel() {
+      const min = document.getElementById("minPe").value || "0";
+      const max = document.getElementById("maxPe").value || "∞";
+      document.getElementById("peLabel").innerText = `${min} - ${max}`;
+    }
+
+    function onRoeSlider(val) {
+      document.getElementById("minRoe").value = val;
+      syncRoeLabel();
+    }
+
+    function syncRoeLabel() {
+      const min = document.getElementById("minRoe").value || "0";
+      const max = document.getElementById("maxRoe").value || "∞";
+      document.getElementById("roeLabel").innerText = `${min}% - ${max}%`;
+    }
+
+    function buildSparkline(prices, isPositive) {
+      if (!prices || prices.length < 2) return "—";
+      const min = Math.min(...prices);
+      const max = Math.max(...prices);
+      const range = max - min || 1;
+      const w = 72, h = 24;
+      const pts = prices.map((p, i) => {
+        const x = (i / (prices.length - 1)) * w;
+        const y = h - ((p - min) / range) * (h - 4) - 2;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
+      const color = isPositive ? "#4ade80" : "#f87171";
+      return `<svg width="${w}" height="${h}"><polyline fill="none" stroke="${color}" stroke-width="2" points="${pts}" /></svg>`;
+    }
+
+    function pillClass(type, val) {
+      if (val === null || val === undefined) return "pill-mid";
+      if (type === "pe") return val <= 22 ? "pill-good" : (val <= 38 ? "pill-mid" : "pill-bad");
+      if (type === "de") return val <= 0.3 ? "pill-good" : (val <= 0.8 ? "pill-mid" : "pill-bad");
+      if (type === "roe") return val >= 20 ? "pill-good" : (val >= 12 ? "pill-mid" : "pill-bad");
+      return "pill-mid";
+    }
+
+    async function applyFilters(force = false) {
+      const params = new URLSearchParams();
+      params.append("index", currentIndex);
+      params.append("cap", currentCap);
+
+      const search = document.getElementById("searchInput").value.trim();
+      const minPe = document.getElementById("minPe").value;
+      const maxPe = document.getElementById("maxPe").value;
+      const minRoe = document.getElementById("minRoe").value;
+      const maxRoe = document.getElementById("maxRoe").value;
+      const maxDe = document.getElementById("maxDe").value;
+      const minScore = document.getElementById("minScore").value;
+
+      if (search) params.append("search", search);
+      if (minPe) params.append("min_pe", minPe);
+      if (maxPe) params.append("max_pe", maxPe);
+      if (minRoe) params.append("min_roe", minRoe);
+      if (maxRoe) params.append("max_roe", maxRoe);
+      if (maxDe) params.append("max_de", maxDe);
+      if (minScore && Number(minScore) > 0) params.append("min_score", minScore);
+      if (force) params.append("refresh", "1");
+
+      document.getElementById("statusText").innerText = `Loading ${currentIndex}...`;
+
+      const res = await fetch(`/api/stocks?${params.toString()}`);
+      const payload = await res.json();
+
+      document.getElementById("lastUpdated").innerText = payload.last_updated;
+      document.getElementById("stockCount").innerText = payload.count;
+      document.getElementById("statusText").innerText = `${payload.index} • ${payload.count} stocks • Auto-sync active`;
+
+      const tbody = document.getElementById("stocksBody");
+      if (!payload.stocks.length) {
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:28px; color:#8e9bb3;">इस इंडेक्स और फ़िल्टर के हिसाब से कोई स्टॉक मैच नहीं हुआ।</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = payload.stocks.map(s => {
+        const isPos = s.change >= 0;
+        return `
+          <tr>
+            <td><strong>${s.rank}</strong></td>
+            <td>
+              <div class="stock-name">${s.name} ${s.bse ? '(' + s.bse + ')' : ''}</div>
+              <div class="stock-sub">[NSE] [${s.cap}] • ${s.report_tag}</div>
+            </td>
+            <td><strong>₹${s.price.toFixed(2)}</strong></td>
+            <td class="${isPos ? 'pos' : 'neg'}">${isPos ? '+' : ''}${s.change.toFixed(2)}%</td>
+            <td>${buildSparkline(s.trend, isPos)}</td>
+            <td><span class="score-circle">${s.score}</span></td>
+            <td><span class="metric-pill ${pillClass('pe', s.pe)}">${s.pe !== null ? s.pe : 'N/A'}</span></td>
+            <td><span class="metric-pill ${pillClass('de', s.de)}">${s.de !== null ? s.de : 'N/A'}</span></td>
+            <td><span class="metric-pill ${pillClass('roe', s.roe)}">${s.roe !== null ? s.roe + '%' : 'N/A'}</span></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function forceRefresh() {
+      applyFilters(true);
+    }
+
+    function resetFilters() {
+      document.getElementById("searchInput").value = "";
+      document.getElementById("minPe").value = "";
+      document.getElementById("maxPe").value = "";
+      document.getElementById("peSlider").value = 50;
+      document.getElementById("peLabel").innerText = "0 - 50";
+
+      document.getElementById("minRoe").value = "";
+      document.getElementById("maxRoe").value = "";
+      document.getElementById("roeSlider").value = 0;
+      document.getElementById("roeLabel").innerText = "Min 0%";
+
+      document.getElementById("maxDe").value = "";
+      document.getElementById("deLabel").innerText = "Any";
+
+      document.getElementById("minScore").value = 0;
+      document.getElementById("scoreLabel").innerText = "0";
+
+      applyFilters();
+    }
+
+    async function loadSettings() {
+      const res = await fetch("/api/settings");
+      const s = await res.json();
+      if (s.email) document.getElementById("userEmail").value = s.email;
+      if (typeof s.alerts === "boolean") document.getElementById("alertToggle").checked = s.alerts;
+    }
+
+    async function saveSettings() {
+      const email = document.getElementById("userEmail").value.trim();
+      const alerts = document.getElementById("alertToggle").checked;
+      await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, alerts })
+      });
+      alert("Settings Saved!");
+    }
+
+    loadSettings();
+    applyFilters();
+    setInterval(() => applyFilters(false), 60000);
+  </script>
+</body>
+</html>
